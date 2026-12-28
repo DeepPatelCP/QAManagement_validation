@@ -18,7 +18,7 @@
   --acc:      #38bdf8;
   --acc2:     #818cf8;
   --acc-glow: rgba(56,189,248,0.18);
-  --th-bg:    rgba(14,22,48,0.9);
+  --th-bg:    #0e1630;           /* opaque: backs the sticky grid header */
   --th-txt:   #7089ad;
   --row-even: rgba(255,255,255,0.018);
   --row-hover:rgba(56,189,248,0.055);
@@ -1077,7 +1077,12 @@ body.view .main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
   box-shadow:0 4px 24px var(--sh);overflow:hidden;background:var(--bg2);
 }
 body.light .grid-box{background:#ffffff;border-color:#d4dff2;}
-.grid-scroll{flex:1 1 auto;min-height:0;overflow:auto;position:relative;}
+/* translateZ(0) gives the scroller its own compositing layer. Without it the
+   row checkboxes — promoted by their own `transition:transform` — escape this
+   box's clip and paint over the toolbar above the grid as rows scroll under
+   the sticky header. Nothing inside here is position:fixed, so making this a
+   containing block is safe (the tester popup lives on <body>). */
+.grid-scroll{flex:1 1 auto;min-height:0;overflow:auto;position:relative;transform:translateZ(0);}
 .grid-scroll::-webkit-scrollbar{height:9px;width:9px;}
 .grid-scroll::-webkit-scrollbar-track{background:transparent;}
 .grid-scroll::-webkit-scrollbar-thumb{background:var(--bs);border-radius:5px;}
