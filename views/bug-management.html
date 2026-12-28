@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>QA Management — Bug Management</title>
+<link rel="icon" type="image/png" href="../assets/favicon.png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css"/>
+</head>
+<!-- CHILD VIEW — Project / Sprint / Area and the Load button live in the shell. -->
+<body class="view">
+
+<div class="loading-overlay" id="loadingOverlay"><div class="spinner"></div><div class="loading-text" id="loadingText">Loading…</div></div>
+<div class="toast" id="toast"></div>
+
+<div class="main">
+  <div class="panel view-panel" style="padding:12px 16px;">
+
+    <!-- ══ FROZEN CONTROLS ══ -->
+    <div class="view-head">
+      <div class="sect-hdr">
+        <div>
+          <span class="sect-title">🐞 Resolved Bugs</span>
+          <span id="bugCountBadge"></span>
+        </div>
+        <div class="ctx-hint" id="ctxHint"></div>
+      </div>
+      <div class="tbl-toolbar">
+        <div class="si-wrap" style="max-width:240px;">
+          <input type="text" id="bugSearch" placeholder="Search bugs…" oninput="filterBugs()"/>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="selectAllBugs(true)">✔ Select All</button>
+        <button class="btn btn-ghost btn-sm" onclick="selectAllBugs(false)">✕ Clear</button>
+        <button class="btn btn-ghost btn-sm" id="bugRefreshBtn" onclick="refreshBugs()" title="Re-fetch resolved bugs for the current Sprint / Area">🔄 Refresh</button>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <span class="summary-stat">Bugs: <strong id="smBugs">0</strong></span>
+          <span class="summary-stat">Retest tasks: <strong id="smTasks">0</strong></span>
+          <button class="btn btn-success" id="genAllBtn" onclick="generateAllTasks()">⚡ Generate Retesting Tasks</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ GRID: header frozen · rows scroll · footer frozen ══ -->
+    <div id="bugScreen" style="display:none;flex:1 1 auto;min-height:0;flex-direction:column;">
+      <div class="grid-box">
+        <div class="grid-scroll">
+          <table class="excel-tbl" id="bugTbl">
+            <thead id="bugHead"></thead>
+            <tbody id="bugBody"></tbody>
+          </table>
+          <div class="empty-state" id="bugEmpty" style="display:none;">No resolved bugs found.</div>
+        </div>
+        <div class="grid-foot">
+          <div class="grid-note">
+            One <strong style="color:#67e8f9;">Bug ReTesting</strong> task per selected bug &middot; tester defaults to the bug's <strong>creator</strong> and can be changed to any capacity Test member &middot; <span style="color:#fbbf24;font-weight:700;">⟳ N existing</span> = open retest task(s) already linked &middot; created in the active sprint: <strong id="targetIterHint" style="color:var(--acc);">—</strong>
+          </div>
+          <div id="bugPager" class="pager"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Before the first load -->
+    <div class="view-idle" id="bugIdle">
+      <div class="vi-ico">🐞</div>
+      <div class="vi-t">No bugs loaded yet</div>
+      <div class="vi-s">Pick a Sprint and Area in the header above, then press <strong style="color:var(--acc);">Load Resolved Bugs</strong>.</div>
+    </div>
+
+    <div class="view-foot">
+      <div class="gen-log" id="genLog"></div>
+      <div class="success-banner" id="successBanner"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ PREVIEW MODAL ══ -->
+<div class="modal-bg" id="previewModal">
+  <div class="modal">
+    <div class="modal-title">
+      👁️ Preview — Bug Retesting Tasks to be Created
+      <button class="modal-close" onclick="closePreview()">✕</button>
+    </div>
+    <div id="previewBody"></div>
+    <div class="modal-footer">
+      <span class="preview-stat" id="previewStat"></span>
+      <button class="btn btn-ghost btn-sm" onclick="closePreview()">Cancel</button>
+      <button class="btn btn-success" id="confirmGenBtn" onclick="confirmGenerate()">⚡ Confirm &amp; Create Tasks</button>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/core.js"></script>
+<script src="bug-management.js"></script>
+</body>
+</html>

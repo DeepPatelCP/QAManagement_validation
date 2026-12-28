@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>QA Management — Create Tasks</title>
+<link rel="icon" type="image/png" href="../assets/favicon.png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css"/>
+</head>
+<!-- CHILD VIEW — no chrome of its own. Project / Sprint / Area and the Load
+     button live in the root shell (index.html) and arrive via postMessage. -->
+<body class="view">
+
+<div class="loading-overlay" id="loadingOverlay"><div class="spinner"></div><div class="loading-text" id="loadingText">Loading…</div></div>
+<div class="toast" id="toast"></div>
+<div class="tester-pop" id="testerPop"></div>
+
+<div class="main">
+  <div class="panel view-panel" style="padding:12px 16px;">
+
+    <!-- ══ FROZEN CONTROLS ══ -->
+    <div class="view-head">
+      <div class="sect-hdr">
+        <div>
+          <span class="sect-title">📄 Requirements</span>
+          <span id="reqCountBadge"></span>
+        </div>
+        <div class="ctx-hint" id="ctxHint"></div>
+      </div>
+      <div class="tbl-toolbar">
+        <div class="si-wrap" style="max-width:220px;">
+          <input type="text" id="reqSearch" placeholder="Search requirements…" oninput="filterReqs()"/>
+        </div>
+        <div class="fp-multiselect" id="delivMs" style="min-width:170px;">
+          <button type="button" class="fp-multiselect-btn" id="delivMsBtn" onclick="toggleDelivDrop(event)">All Deliverable Types</button>
+          <div class="fp-multiselect-dropdown" id="delivMsDrop">
+            <label class="fp-multiselect-item select-all"><input type="checkbox" id="delivAll" checked onchange="toggleAllDeliv(this.checked)" style="accent-color:var(--acc);"> Select All</label>
+            <label class="fp-multiselect-item"><input type="checkbox" class="deliv-cb" value="Deliverable" checked onchange="onDelivChange()" style="accent-color:var(--acc);"> Deliverable</label>
+            <label class="fp-multiselect-item"><input type="checkbox" class="deliv-cb" value="Non-Deliverable" checked onchange="onDelivChange()" style="accent-color:var(--acc);"> Non-Deliverable</label>
+            <label class="fp-multiselect-item"><input type="checkbox" class="deliv-cb" value="Deliverables Adhoc" checked onchange="onDelivChange()" style="accent-color:var(--acc);"> Adhoc</label>
+            <label class="fp-multiselect-item"><input type="checkbox" class="deliv-cb" value="Misc" checked onchange="onDelivChange()" style="accent-color:var(--acc);" title="Requirements tagged ALM or Regression"> Misc <span style="color:var(--td);font-size:.6rem;margin-left:2px;">(ALM / Regression)</span></label>
+          </div>
+        </div>
+        <!-- Week-wise filter — options are built from the Week N / Wk-N tags -->
+        <div class="fp-multiselect wk-ms" id="wkMs">
+          <button type="button" class="fp-multiselect-btn" id="wkMsBtn" onclick="toggleWeekDrop(event)" title="Filter requirements by their Week tag">All Weeks</button>
+          <div class="fp-multiselect-dropdown" id="wkMsDrop">
+            <div class="wk-ms-empty">Load requirements to see weeks</div>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="reqRefreshBtn" onclick="refreshRequirements()" title="Re-fetch the latest requirements for the current Sprint / Area / filter">🔄 Refresh</button>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <span class="summary-stat">Reqs: <strong id="smReqs">0</strong></span>
+          <span class="summary-stat">Tasks to create: <strong id="smTasks">0</strong></span>
+          <button class="btn btn-success" id="genAllBtn" onclick="generateAllTasks()">⚡ Generate All Tasks</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ GRID: header frozen · rows scroll · footer frozen ══ -->
+    <div id="reqScreen" style="display:none;flex:1 1 auto;min-height:0;flex-direction:column;">
+      <div class="grid-box">
+        <div class="grid-scroll">
+          <table class="excel-tbl" id="excelTbl">
+            <thead id="excelHead"></thead>
+            <tbody id="excelBody"></tbody>
+          </table>
+          <div class="empty-state" id="reqEmpty" style="display:none;">No requirements found.</div>
+        </div>
+        <div class="grid-foot">
+          <div class="grid-note">
+            Cells are gated by the requirement's tags &middot; <span style="color:#34d399;font-weight:700;">✓ exists</span> = a task of this type already exists (open) in this sprint &mdash; disabled &middot; <span style="color:var(--td);">▨</span> hatched = not applicable &middot; drag the <strong>Title</strong> column edge to resize it
+          </div>
+          <div id="reqPager" class="pager"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Before the first load -->
+    <div class="view-idle" id="reqIdle">
+      <div class="vi-ico">📄</div>
+      <div class="vi-t">No requirements loaded yet</div>
+      <div class="vi-s">Pick a Sprint and Area in the header above, then press <strong style="color:var(--acc);">Load Requirements</strong>.</div>
+    </div>
+
+    <!-- ══ GENERATION FEEDBACK ══ -->
+    <div class="view-foot">
+      <div class="gen-loader" id="genLoader">
+        <div class="gen-loader-top">
+          <div class="gen-loader-spin"></div>
+          <div>
+            <div class="gen-loader-txt" id="genLoaderTxt">Preparing…</div>
+            <div class="gen-loader-sub" id="genLoaderSub"></div>
+          </div>
+        </div>
+        <div class="prog-bar-track"><div class="prog-bar-fill" id="genLoaderBar" style="width:0%;"></div></div>
+      </div>
+      <div class="gen-log" id="genLog"></div>
+      <div class="success-banner" id="successBanner"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ PREVIEW MODAL ══ -->
+<div class="modal-bg" id="previewModal">
+  <div class="modal">
+    <div class="modal-title">
+      👁️ Preview — Tasks to be Created
+      <button class="modal-close" onclick="closePreview()">✕</button>
+    </div>
+    <div id="previewBody"></div>
+    <div class="modal-footer">
+      <span class="preview-stat" id="previewStat"></span>
+      <button class="btn btn-ghost btn-sm" onclick="closePreview()">Cancel</button>
+      <button class="btn btn-success" id="confirmGenBtn" onclick="confirmGenerate()">⚡ Confirm &amp; Create Tasks</button>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/core.js"></script>
+<script src="create-tasks.js"></script>
+</body>
+</html>
