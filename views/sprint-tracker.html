@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>QA Management — Sprint Tracker</title>
+<link rel="icon" type="image/png" href="../assets/favicon.png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css"/>
+</head>
+<!-- CHILD VIEW — the Project comes from the shell; Team is tracker-specific. -->
+<body class="view">
+
+<div class="loading-overlay" id="loadingOverlay"><div class="spinner"></div><div class="loading-text" id="loadingText">Loading…</div></div>
+<div class="toast" id="toast"></div>
+
+<div class="main">
+  <div class="panel view-panel" style="padding:12px 16px;">
+
+    <!-- ══ FROZEN CONTROLS ══ -->
+    <div class="view-head">
+
+      <!-- Setup: team + iteration (project is the master selection) -->
+      <div id="stSetup">
+        <div class="sect-hdr">
+          <div><span class="sect-title">🏃 Sprint Tracker</span></div>
+          <div class="ctx-hint" id="ctxHint"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:end;max-width:820px;margin-bottom:12px;">
+          <div class="field">
+            <label>Project</label>
+            <span class="ctx-proj" style="display:inline-flex;">📂 <b id="stProjLbl">—</b></span>
+          </div>
+          <div class="field">
+            <label>Team <span style="color:#f87171;font-weight:500;text-transform:none;letter-spacing:0;">*required</span></label>
+            <select id="stTeamDD" onchange="stOnTeamChange()" class="inline-sel">
+              <option value="">— Select project first —</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Iteration <span style="color:#34d399;font-weight:400;text-transform:none;letter-spacing:0;">(follows the header sprint)</span></label>
+            <select id="stIterDD" onchange="stBuildLink()" class="inline-sel" style="min-width:180px;">
+              <option value="">— Iteration —</option>
+            </select>
+          </div>
+        </div>
+        <div id="stLinkPreview">Select a team and iteration, then press Load Sprint in the header</div>
+        <div class="gen-log" id="stProg" style="display:none;margin-top:8px;"></div>
+      </div>
+
+      <!-- Dashboard chrome: stays put while the cards scroll -->
+      <div id="stDashHead" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+          <div style="font-size:.82rem;font-weight:700;font-family:'Bricolage Grotesque',sans-serif;" id="stDashTitle"></div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-ghost btn-sm" id="stColCfgBtn" onclick="stToggleColCfg()">⚙️ Columns<span id="stColBadge" style="background:var(--acc);color:#fff;font-size:.55rem;padding:1px 5px;border-radius:99px;margin-left:4px;font-weight:700;font-family:'Space Mono',monospace;"></span></button>
+            <button class="btn btn-primary btn-sm" onclick="doStLoad()" title="Reload this sprint">🔄</button>
+            <button class="btn btn-ghost btn-sm" onclick="stGoBack()">← Back</button>
+          </div>
+        </div>
+        <div class="gen-log" id="stDashProg" style="display:none;margin-bottom:10px;"></div>
+        <div id="stStats" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px;"></div>
+        <div class="panel" style="padding:10px 14px;margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+            <span style="font-size:.67rem;color:var(--tm);text-transform:uppercase;letter-spacing:.05em;font-weight:600;">Sprint Progress</span>
+            <span id="stProgPct" style="font-size:.68rem;font-weight:700;color:var(--acc);font-family:'Space Mono',monospace;"></span>
+          </div>
+          <div class="prog-bar-track"><div id="stProgBar" class="prog-bar-fill" style="width:0%;"></div></div>
+        </div>
+        <div style="display:flex;gap:4px;margin-bottom:10px;background:var(--inp);border-radius:var(--r);padding:4px;width:fit-content;">
+          <button class="sub-tab active" id="stTabSum" onclick="stSwSub('summary')">📊 Summary</button>
+          <button class="sub-tab" id="stTabDay" onclick="stSwSub('daily')">📅 Day-wise</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ SCROLLING CONTENT + FROZEN PAGER ══ -->
+    <div class="grid-box" id="stDash" style="display:none;flex-direction:column;">
+      <div class="grid-scroll" style="padding:10px 12px;">
+        <div id="stSummaryView"></div>
+        <div id="stDailyView" style="display:none;"></div>
+      </div>
+      <div class="grid-foot">
+        <div class="grid-note">Click a member to expand their task table &middot; totals are hours (estimated / completed / remaining)</div>
+        <div id="stSumPager" class="pager"></div>
+      </div>
+    </div>
+
+    <!-- Column config -->
+    <div id="stColCfgOverlay" style="display:none;position:fixed;inset:0;z-index:550;" onclick="stToggleColCfg()"></div>
+    <div id="stColCfgPanel" style="display:none;position:fixed;right:0;top:0;height:100vh;width:280px;background:var(--bg2);border-left:1px solid var(--bs);z-index:560;padding:18px;overflow-y:auto;box-shadow:-4px 0 24px var(--sh);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <span style="font-weight:700;font-size:.82rem;font-family:'Bricolage Grotesque',sans-serif;">Column Config</span>
+        <button style="background:none;border:none;cursor:pointer;color:var(--tm);font-size:1.2rem;" onclick="stToggleColCfg()">✕</button>
+      </div>
+      <div style="display:flex;gap:5px;margin-bottom:12px;">
+        <button class="btn btn-ghost btn-xs" onclick="stColSelectAll(true)">All</button>
+        <button class="btn btn-ghost btn-xs" onclick="stColSelectAll(false)">None</button>
+        <button class="btn btn-ghost btn-xs" onclick="stColResetDefault()">Reset</button>
+      </div>
+      <div id="stColCfgList"></div>
+      <button class="btn btn-primary btn-sm" style="width:100%;margin-top:14px;" onclick="stApplyColCfg()">Apply &amp; Close</button>
+    </div>
+
+    <!-- Popup -->
+    <div id="stPopupOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:600;align-items:center;justify-content:center;backdrop-filter:blur(4px);" onclick="stClosePopup(event)">
+      <div style="background:var(--bg2);border:1px solid var(--bs);border-radius:var(--r-lg);width:90%;max-width:560px;max-height:80vh;overflow-y:auto;padding:20px;position:relative;box-shadow:0 24px 64px var(--sh);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <div style="font-size:.82rem;font-weight:600;font-family:'Bricolage Grotesque',sans-serif;" id="stPopupTitle"></div>
+          <button style="background:none;border:none;cursor:pointer;color:var(--tm);font-size:1.2rem;" onclick="document.getElementById('stPopupOverlay').style.display='none'">✕</button>
+        </div>
+        <div id="stPopupBody"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="../assets/core.js"></script>
+<script src="sprint-tracker.js"></script>
+</body>
+</html>

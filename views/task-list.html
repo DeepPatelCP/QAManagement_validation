@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>QA Management — Task List</title>
+<link rel="icon" type="image/png" href="../assets/favicon.png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/app.css"/>
+</head>
+<!-- CHILD VIEW — Project / Sprint / Area and the Load button live in the shell. -->
+<body class="view">
+
+<div class="loading-overlay" id="loadingOverlay"><div class="spinner"></div><div class="loading-text" id="loadingText">Loading…</div></div>
+<div class="toast" id="toast"></div>
+
+<div class="main">
+  <div class="panel view-panel" style="padding:12px 16px;">
+
+    <!-- ══ FROZEN CONTROLS ══ -->
+    <div class="view-head">
+      <div class="sect-hdr">
+        <div>
+          <span class="sect-title">📋 Tasks</span>
+          <span id="taskListBadge" class="sect-badge"></span>
+          <span id="taskListContext" class="sect-ctx"></span>
+        </div>
+        <div class="ctx-hint" id="ctxHint"></div>
+      </div>
+      <div class="tbl-toolbar" style="flex-wrap:wrap;gap:8px;align-items:center;">
+        <div class="si-wrap" style="min-width:160px;flex:1;max-width:220px;">
+          <input type="text" id="taskSearch" placeholder="Search tasks…" oninput="filterTaskList()"/>
+        </div>
+        <div style="min-width:130px;flex:0 0 auto;">
+          <select id="tlDiscFilter" onchange="filterTaskList()" class="inline-sel" style="padding:6px 10px;">
+            <option value="">All Disciplines</option>
+            <option value="Development">Development</option>
+            <option value="Test">Test</option>
+            <option value="User Experience">User Experience</option>
+            <option value="Analysis">Analysis</option>
+          </select>
+        </div>
+        <div style="margin-left:auto;display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+          <span class="summary-stat">Tasks: <strong id="tlCount" style="color:var(--acc);">0</strong></span>
+          <span class="summary-stat">Orig Est: <strong id="tlOrigEst" style="color:#fbbf24;">0h</strong></span>
+          <span class="summary-stat">Remaining: <strong id="tlRemWork" style="color:#22d3ee;">0h</strong></span>
+          <span class="summary-stat">Completed: <strong id="tlCompWork" style="color:#34d399;">0h</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ GRID: header frozen · rows scroll · footer frozen ══ -->
+    <div id="tlScreen" style="display:none;flex:1 1 auto;min-height:0;flex-direction:column;">
+      <div class="grid-box">
+        <div class="grid-scroll">
+          <table class="task-tbl" id="taskListTbl">
+            <thead>
+              <tr>
+                <th class="fitc">ID</th>
+                <th class="tl-title resz" data-wvar="--w-tl-title" data-wmin="160" data-wmax="900">Title</th>
+                <th class="fitc">Discipline</th>
+                <th class="fitc">State</th>
+                <th class="fitc">Assigned To</th>
+                <th class="fitc" style="text-align:center;">Orig Est</th>
+                <th class="fitc" style="text-align:center;">Remaining</th>
+                <th class="fitc" style="text-align:center;">Completed</th>
+                <th class="fitc">Iteration</th>
+                <th class="fitc">Area</th>
+                <th class="tl-req resz"  data-wvar="--w-tl-req"  data-wmin="120" data-wmax="620">Parent Req</th>
+                <th class="tl-feat resz" data-wvar="--w-tl-feat" data-wmin="120" data-wmax="620">Feature</th>
+                <th class="tl-spacer"></th>
+              </tr>
+            </thead>
+            <tbody id="taskListBody"></tbody>
+            <tfoot id="taskListFoot" style="display:none;">
+              <tr style="background:var(--th-bg);">
+                <td colspan="5" style="padding:7px 10px;font-size:.68rem;font-weight:700;color:var(--acc);font-family:'Space Mono',monospace;">
+                  TOTAL (<span id="tfCount">0</span>)
+                </td>
+                <td style="padding:7px 10px;text-align:center;font-size:.72rem;font-weight:700;color:#fbbf24;font-family:'Space Mono',monospace;" id="tfOrig">0</td>
+                <td style="padding:7px 10px;text-align:center;font-size:.72rem;font-weight:700;color:#22d3ee;font-family:'Space Mono',monospace;" id="tfRem">0</td>
+                <td style="padding:7px 10px;text-align:center;font-size:.72rem;font-weight:700;color:#34d399;font-family:'Space Mono',monospace;" id="tfComp">0</td>
+                <td colspan="5" style="padding:7px 10px;"></td>
+              </tr>
+            </tfoot>
+          </table>
+          <div class="empty-state" id="taskListEmpty" style="display:none;">
+            No tasks found for the selected Sprint &amp; Area. Try a different filter.
+          </div>
+        </div>
+        <div class="grid-foot">
+          <div class="grid-note">
+            Totals cover every filtered task, not just this page &middot; drag the <strong>Title</strong>, <strong>Parent Req</strong> or <strong>Feature</strong> column edge to resize &middot; double-click an edge to reset it
+          </div>
+          <div id="tlPager" class="pager"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Before the first load -->
+    <div class="view-idle" id="taskListIdle">
+      <div class="vi-ico">📋</div>
+      <div class="vi-t">No data loaded yet</div>
+      <div class="vi-s">Select a Sprint and Area in the header above, then press <strong style="color:var(--acc);">Load Tasks</strong>.</div>
+    </div>
+
+  </div>
+</div>
+
+<script src="../assets/core.js"></script>
+<script src="task-list.js"></script>
+</body>
+</html>
