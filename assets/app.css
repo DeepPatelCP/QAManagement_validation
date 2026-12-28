@@ -18,7 +18,7 @@
   --acc:      #38bdf8;
   --acc2:     #818cf8;
   --acc-glow: rgba(56,189,248,0.18);
-  --th-bg:    rgba(14,22,48,0.9);
+  --th-bg:    #0e1630;           /* opaque: backs the sticky grid header */
   --th-txt:   #7089ad;
   --row-even: rgba(255,255,255,0.018);
   --row-hover:rgba(56,189,248,0.055);
@@ -1057,8 +1057,14 @@ body.shell .tab-btn{border-radius:var(--r-sm) var(--r-sm) 0 0;}
 
 /* ── CHILD VIEW SHELL ─────────────────────────────────────────────────────── */
 body.view{height:100%;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);}
-body.view .main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:12px 16px;gap:0;}
-.view-panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;}
+/* .main carries `margin:0 auto` for the old centred page layout. Inside a flex
+   column that shrink-wraps the box and centres it, leaving dead space at both
+   sides, so the view must reset it and claim the full width itself. */
+body.view .main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
+  width:100%;max-width:none;margin:0;padding:0;gap:0;}
+/* Flush against the tab bar above it; the panel's own padding is the only inset. */
+.view-panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;
+  margin:0;border-radius:0;border-left:none;border-right:none;border-bottom:none;}
 /* Everything above the grid stays put; only data rows scroll. */
 .view-head{flex:0 0 auto;}
 .view-foot{flex:0 0 auto;}
@@ -1071,12 +1077,22 @@ body.view .main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;pa
   box-shadow:0 4px 24px var(--sh);overflow:hidden;background:var(--bg2);
 }
 body.light .grid-box{background:#ffffff;border-color:#d4dff2;}
-.grid-scroll{flex:1 1 auto;min-height:0;overflow:auto;position:relative;}
+/* translateZ(0) gives the scroller its own compositing layer. Without it the
+   row checkboxes — promoted by their own `transition:transform` — escape this
+   box's clip and paint over the toolbar above the grid as rows scroll under
+   the sticky header. Nothing inside here is position:fixed, so making this a
+   containing block is safe (the tester popup lives on <body>). */
+.grid-scroll{flex:1 1 auto;min-height:0;overflow:auto;position:relative;transform:translateZ(0);}
 .grid-scroll::-webkit-scrollbar{height:9px;width:9px;}
 .grid-scroll::-webkit-scrollbar-track{background:transparent;}
 .grid-scroll::-webkit-scrollbar-thumb{background:var(--bs);border-radius:5px;}
 .grid-scroll::-webkit-scrollbar-thumb:hover{background:var(--acc);}
 .grid-box .excel-wrap,.grid-box .task-tbl-wrap{border:none;border-radius:0;box-shadow:none;overflow:visible;}
+/* .excel-tbl carries `min-width:max-content`, which makes the table as wide as
+   its widest possible layout and leaves the grid scrolling sideways instead of
+   fitting the screen. Inside a grid box the cells' own min-widths are enough to
+   protect the columns, so drop it and let the table fill the available width. */
+.grid-box .excel-tbl,.grid-box .task-tbl{min-width:0;width:100%;}
 
 /* Footer strip: the gating note lives here, next to the pager (both frozen). */
 .grid-foot{
@@ -1107,22 +1123,22 @@ body.col-resizing,body.col-resizing *{cursor:col-resize !important;user-select:n
 
 /* Requirements grid — Title is the resizable column. */
 .excel-tbl th.c-title,.excel-tbl td.c-title{
-  width:var(--w-req-title,240px);min-width:var(--w-req-title,240px);max-width:var(--w-req-title,240px);
+  width:var(--w-req-title,420px);min-width:var(--w-req-title,420px);max-width:var(--w-req-title,420px);
 }
-.excel-tbl td.cell-title{max-width:var(--w-req-title,240px);}
+.excel-tbl td.cell-title{max-width:var(--w-req-title,420px);}
 
 /* Task List — Title / Parent Req / Feature resize; the rest fit their content. */
 .task-tbl th.fitc,.task-tbl td.fitc{width:1%;white-space:nowrap;}
 .task-tbl th.tl-title,.task-tbl td.tl-title{
-  width:var(--w-tl-title,300px);min-width:var(--w-tl-title,300px);max-width:var(--w-tl-title,300px);
+  width:var(--w-tl-title,560px);min-width:var(--w-tl-title,560px);max-width:var(--w-tl-title,560px);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 .task-tbl th.tl-req,.task-tbl td.tl-req{
-  width:var(--w-tl-req,190px);min-width:var(--w-tl-req,190px);max-width:var(--w-tl-req,190px);
+  width:var(--w-tl-req,240px);min-width:var(--w-tl-req,240px);max-width:var(--w-tl-req,240px);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 .task-tbl th.tl-feat,.task-tbl td.tl-feat{
-  width:var(--w-tl-feat,190px);min-width:var(--w-tl-feat,190px);max-width:var(--w-tl-feat,190px);
+  width:var(--w-tl-feat,240px);min-width:var(--w-tl-feat,240px);max-width:var(--w-tl-feat,240px);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 .task-tbl th.tl-spacer,.task-tbl td.tl-spacer{width:auto;min-width:0;padding:0;border-bottom:1px solid var(--b);}
